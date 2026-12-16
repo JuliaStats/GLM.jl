@@ -2673,6 +2673,40 @@ end
     @test GLM.isweighted(glm_weighted)
 end
 
+@testset "Issue #557 (intercept-only predict and show)" begin
+    df1 = DataFrame(; y=Float64[1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    df2 = DataFrame(; y=Float64[10, 20, 30, 40, 50])
+    μ = mean(df1.y)
+    @testset "with $dmethod" for dmethod in (:cholesky, :qr)
+        model = lm(@formula(y ~ 1), df1; method=dmethod)
+        pred = predict(model, df2)
+        @test pred ≈ fill(μ, nrow(df2))
+        @test pred ≈ fill(only(coef(model)), nrow(df2))
+        # New data need not include the response column
+        @test predict(model, DataFrame(; x=1:3)) ≈ fill(μ, 3)
+        pred_int = predict(model, df2; interval=:confidence)
+        @test pred_int.prediction ≈ fill(μ, nrow(df2))
+        @test all(pred_int.lower .< pred_int.prediction .< pred_int.upper)
+
+        @test coefnames(model) == ["(Intercept)"]
+        @test coefnames(model) isa AbstractVector
+        ct = coeftable(model)
+        @test ct.rownms == ["(Intercept)"]
+        test_show(model)
+
+        gmodel = glm(@formula(y ~ 1), df1, Normal(); method=dmethod)
+        @test predict(gmodel, df2) ≈ fill(μ, nrow(df2))
+        @test coeftable(gmodel).rownms == ["(Intercept)"]
+        test_show(gmodel)
+    end
+
+    # Models that already worked should be unchanged
+    df = DataFrame(; y=Float64[1, 2, 3, 4], x=Float64[1, 2, 3, 4])
+    m = lm(@formula(y ~ x), df)
+    @test predict(m, df) ≈ fitted(m)
+    test_show(m)
+end
+
 @testset "coeftable with test=:t" begin
     x = [5, 6, 2, 4, 6, 3]
     y = [1, 3, 6, 2, 4, 6]

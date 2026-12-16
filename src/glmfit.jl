@@ -286,7 +286,7 @@ function coeftable(mm::AbstractGLM; level::Real=0.95, test::Symbol=:z)
     p = 2 * ccdf.(Ref(distr), abs.(zz))
     ci = se * quantile(distr, (1 - level) / 2)
     levstr = isinteger(level * 100) ? string(Integer(level * 100)) : string(level * 100)
-    cn = coefnames(mm)
+    cn = StatsModels.vectorize(coefnames(mm))
     return CoefTable(hcat(cc, se, zz, p, cc + ci, cc - ci),
                      ["Coef.", "Std. Error", tstr, pstr, "Lower $levstr%",
                       "Upper $levstr%"],

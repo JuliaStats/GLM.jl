@@ -282,7 +282,7 @@ function coeftable(mm::LinearModel; level::Real=0.95)
         ci = [isnan(t) ? NaN : -Inf for t in tt]
     end
     levstr = isinteger(level * 100) ? string(Integer(level * 100)) : string(level * 100)
-    cn = coefnames(mm)
+    cn = StatsModels.vectorize(coefnames(mm))
     return CoefTable(hcat(cc, se, tt, p, cc + ci, cc - ci),
                      ["Coef.", "Std. Error", "t", "Pr(>|t|)", "Lower $levstr%",
                       "Upper $levstr%"],

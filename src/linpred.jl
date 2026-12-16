@@ -507,8 +507,20 @@ function StatsBase.predict(mm::LinPredModel, data;
 
     f = formula(mm)
     t = Tables.columntable(data)
-    cols, nonmissings = StatsModels.missing_omit(t, f.rhs)
-    newx = modelcols(f.rhs, cols)
+    # Intercept-only models have no predictor columns, so `missing_omit` is
+    # called with an empty NamedTuple and throws `ArgumentError: collection
+    # must be non-empty`. Build an intercept column for each new observation.
+    if isempty(StatsModels.termvars(f.rhs))
+        isempty(t) &&
+            throw(ArgumentError("cannot determine the number of observations from a table with no columns"))
+        n = length(first(t))
+        nonmissings = trues(n)
+        X = modelmatrix(mm)
+        newx = ones(eltype(X), n, size(X, 2))
+    else
+        cols, nonmissings = StatsModels.missing_omit(t, f.rhs)
+        newx = modelcols(f.rhs, cols)
+    end
     prediction = Tables.allocatecolumn(Union{_coltype(f.lhs),Missing}, length(nonmissings))
     fill!(prediction, missing)
     if interval === nothing
