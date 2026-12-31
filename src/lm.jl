@@ -134,6 +134,13 @@ function StatsBase.fit!(obj::LinearModel)
     return obj
 end
 
+# Ensure the response and model matrix use a common floating-point precision.
+function promote_lm_inputs(X, y)
+    Tx, Ty = float(eltype(X)), float(eltype(y))
+    T = promote_type(Tx, Ty)
+    return (Tx === T ? X : T.(X)), (Ty === T ? y : T.(y))
+end
+
 const FIT_LM_DOC = """
     In the first method, `formula` must be a
     [StatsModels.jl `Formula` object](https://juliastats.org/StatsModels.jl/stable/formula/)
@@ -158,6 +165,7 @@ function fit(::Type{LinearModel}, X::AbstractMatrix{<:Real}, y::AbstractVector{<
              weights::AbstractVector{<:Real}=uweights(length(y)),
              dropcollinear::Bool=true, method::Symbol=:qr)
     check_weights(weights)
+    X, y = promote_lm_inputs(X, y)
     if method === :cholesky
         fit!(LinearModel(LmResp(y, weights), cholpred(X, dropcollinear, weights), nothing))
     elseif method === :qr
@@ -174,6 +182,7 @@ function fit(::Type{LinearModel}, f::FormulaTerm, data;
              contrasts::AbstractDict{Symbol}=Dict{Symbol,Any}())
     f, y, X, weightsvec = modelframe(f, data, weights, contrasts, LinearModel)
     check_weights(weightsvec)
+    X, y = promote_lm_inputs(X, y)
     if method === :cholesky
         fit!(LinearModel(LmResp(y, weightsvec), cholpred(X, dropcollinear, weightsvec), f))
     elseif method === :qr

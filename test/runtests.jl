@@ -107,6 +107,28 @@ end
     end
 end
 
+@testset "Linear model with mixed precision ($dmethod)" for dmethod in (:cholesky, :qr)
+    # Float32 columns can produce a Float64 model matrix with an intercept (#260).
+    df = DataFrame(; X=Float32.(1:3), Y=Float32.(11:13))
+    m = lm(@formula(Y ~ 1 + X), df; method=dmethod)
+    @test coef(m) ≈ [10.0, 1.0]
+    @test predict(m) ≈ Float64.(df.Y)
+    @test eltype(response(m)) == eltype(modelmatrix(m))
+
+    for Tx in (Float32, Float64), Ty in (Float32, Float64)
+        X = hcat(ones(Tx, 5), Tx.(1:5))
+        y = Ty[2, 5, 5, 8, 9]
+        T = promote_type(Tx, Ty)
+        m = lm(X, y; method=dmethod)
+        ref = lm(T.(X), T.(y); method=dmethod)
+        @test eltype(coef(m)) == T
+        @test eltype(response(m)) == T
+        @test coef(m) ≈ coef(ref)
+        @test predict(m) ≈ predict(ref)
+        @test stderror(m) ≈ stderror(ref)
+    end
+end
+
 @testset "Cook's Distance in Linear Model with $dmethod" for dmethod in (:cholesky, :qr)
     st_df = DataFrame(; Y=[6.4, 7.4, 10.4, 15.1, 12.3, 11.4],
                       XA=[1.5, 6.5, 11.5, 19.9, 17.0, 15.5],
